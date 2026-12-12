@@ -1,4 +1,4 @@
-/* HA-History 1.1.0 - Solaire-Domotique - MIT */
+/* HA-History 1.1.1 - Solaire-Domotique - MIT */
 const DEFAULTS = { title: "Historique", max_events: 30 };
 const CATEGORIES = [
   ["lights","Lumières","💡"],
@@ -24,7 +24,7 @@ class HaHistory extends HTMLElement {
     this.optionsOpen = false;
     this.storageKey = "ha-history-options";
     this.excludedEntities = new Set();
-    this.maxEntities = 10;
+    this.maxEvents = 30;
     this.loading = false;
     this.lastLoad = 0;
     this.hassRef = null;
@@ -40,10 +40,11 @@ class HaHistory extends HTMLElement {
       if (saved && typeof saved === "object") {
         this.enabled = {...DEFAULT_ENABLED, ...(saved.enabled || saved)};
         this.excludedEntities = new Set(Array.isArray(saved.excludedEntities) ? saved.excludedEntities : []);
-        this.maxEntities = Math.min(30, Math.max(1, Number(saved.maxEntities) || 10));
+        this.maxEvents = Math.min(30, Math.max(1, Number(saved.maxEvents ?? saved.maxEntities) || 30));
       }
     } catch (_) {}
-    this.cfg.max_events = Math.min(100, Math.max(1, Number(this.cfg.max_events) || 30));
+    this.cfg.max_events = Math.min(30, Math.max(1, Number(this.maxEvents || this.cfg.max_events) || 30));
+    this.maxEvents = this.cfg.max_events;
     this.render();
     if (this.hass) this.load();
   }
@@ -179,7 +180,6 @@ class HaHistory extends HTMLElement {
     this.render();
 
     const limit = this.cfg.max_events;
-    const allowed = this.allowedEntities();
     const collected = new Map(this.events.map(event => [event.id, event]));
     let cursor = new Date();
     let windowHours = 1;
@@ -200,7 +200,7 @@ class HaHistory extends HTMLElement {
         if (Array.isArray(entries)) {
           entries.forEach(entry => {
             const id = entry?.entity_id;
-            if (!id || !allowed.has(id) || this.excludedEntities.has(id)) return;
+            if (!id || this.excludedEntities.has(id)) return;
             const category = this.category(id, this.hass.states?.[id]?.attributes || {});
             if (!category) return;
             const event = this.makeEvent(
@@ -245,21 +245,16 @@ class HaHistory extends HTMLElement {
     try {
       localStorage.setItem(this.storageKey, JSON.stringify({
         enabled: this.enabled,
-        excludedEntities: Array.from(this.excludedEntities), maxEntities: this.maxEntities
+        excludedEntities: Array.from(this.excludedEntities), maxEvents: this.maxEvents
       }));
     } catch (_) {}
   }
 
   render() {
     if (!this.shadowRoot) return;
-    const visible = [];
-    const usedEntities = new Set();
-    for (const event of this.events) {
-      if (this.enabled[event.category] === false || this.excludedEntities.has(event.entity)) continue;
-      if (!usedEntities.has(event.entity) && usedEntities.size >= this.maxEntities) continue;
-      usedEntities.add(event.entity); visible.push(event);
-      if (visible.length >= this.cfg.max_events) break;
-    }
+    const visible = this.events
+      .filter(event => this.enabled[event.category] !== false && !this.excludedEntities.has(event.entity))
+      .slice(0, this.cfg.max_events);
 
     const optionsHtml = CATEGORIES.map(([id,label,icon]) =>
       '<label class="option"><span class="option-name">' + icon + ' ' + label +
@@ -348,7 +343,7 @@ class HaHistory extends HTMLElement {
           <button class="action refresh" title="Actualiser" aria-label="Actualiser">↻</button>
           <button class="action pencil" title="Options" aria-label="Options">✎</button>
         </div></header>
-        ${this.optionsOpen ? '<div class="options"><div class="options-title">Afficher les événements</div>' + optionsHtml + '<div class="setting"><label for="max-entities">Nombre d’entités dans l’historique</label><input id="max-entities" class="max-entities" type="number" min="1" max="30" step="1" value="' + this.maxEntities + '"><span class="max-note">Max. 30</span></div>' +
+        ${this.optionsOpen ? '<div class="options"><div class="options-title">Afficher les événements</div>' + optionsHtml + '<div class="setting"><label for="max-events">Nombre d’événements à afficher</label><input id="max-events" class="max-events" type="number" min="1" max="30" step="1" value="' + this.cfg.max_events + '"><span class="max-note">Max. 30</span></div>' +
           '<div class="exclude-area"><div class="exclude-title">Exclure des entités précises</div>' +
           '<div class="exclude-help">Clique sur × à droite d’une entité pour l’exclure.</div>' +
           '<input class="entity-search" type="search" placeholder="Rechercher une entité…" aria-label="Rechercher une entité">' +
@@ -372,11 +367,13 @@ class HaHistory extends HTMLElement {
       this.optionsOpen = !this.optionsOpen;
       this.render();
     });
-    this.shadowRoot.querySelector(".max-entities")?.addEventListener("change", event => {
+    this.shadowRoot.querySelector(".max-events")?.addEventListener("change", event => {
       const field = event.target;
       const parsed = Number.parseInt(field.value, 10);
-      this.maxEntities = Number.isFinite(parsed) ? Math.min(30, Math.max(1, parsed)) : 10;
-      field.value = String(this.maxEntities);
+      this.maxEvents = Number.isFinite(parsed) ? Math.min(30, Math.max(1, parsed)) : 30;
+      this.cfg.max_events = this.maxEvents;
+      field.value = String(this.maxEvents);
+      this.events = this.events.slice(0, this.maxEvents);
       this.saveOptions();
       this.render();
     });
@@ -422,4 +419,4 @@ window.customCards = window.customCards || [];
 if (!window.customCards.some(card => card.type === "ha-history")) {
   window.customCards.push({type:"ha-history", name:"HA-History", description:"Chronologie des événements Home Assistant", preview:true});
 }
-console.info("%c HA-History %c 1.1.0 ", "color:white;background:#2675bf;font-weight:bold", "color:#2675bf;font-weight:bold");
+console.info("%c HA-History %c 1.1.1 ", "color:white;background:#2675bf;font-weight:bold", "color:#2675bf;font-weight:bold");
