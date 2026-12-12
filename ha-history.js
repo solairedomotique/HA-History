@@ -40,7 +40,7 @@ class HaHistory extends HTMLElement {
       if (saved && typeof saved === "object") {
         this.enabled = {...DEFAULT_ENABLED, ...(saved.enabled || saved)};
         this.excludedEntities = new Set(Array.isArray(saved.excludedEntities) ? saved.excludedEntities : []);
-        this.maxEvents = Math.min(30, Math.max(1, Number(saved.maxEvents ?? saved.maxEntities) || 30));
+        this.maxEvents = Math.min(30, Math.max(1, Number(saved.maxEvents) || 30));
       }
     } catch (_) {}
     this.cfg.max_events = Math.min(30, Math.max(1, Number(this.maxEvents || this.cfg.max_events) || 30));
@@ -343,7 +343,7 @@ class HaHistory extends HTMLElement {
           <button class="action refresh" title="Actualiser" aria-label="Actualiser">↻</button>
           <button class="action pencil" title="Options" aria-label="Options">✎</button>
         </div></header>
-        ${this.optionsOpen ? '<div class="options"><div class="options-title">Afficher les événements</div>' + optionsHtml + '<div class="setting"><label for="max-events">Nombre d’événements à afficher</label><input id="max-events" class="max-events" type="number" min="1" max="30" step="1" value="' + this.cfg.max_events + '"><span class="max-note">Max. 30</span></div>' +
+        ${this.optionsOpen ? '<div class="options"><div class="options-title">Afficher les événements</div>' + optionsHtml + '<div class="setting"><label for="max-events">Nombre d’événements dans l’historique</label><input id="max-events" class="max-events" type="number" min="1" max="30" step="1" value="' + this.cfg.max_events + '"><span class="max-note">Max. 30</span></div>' +
           '<div class="exclude-area"><div class="exclude-title">Exclure des entités précises</div>' +
           '<div class="exclude-help">Clique sur × à droite d’une entité pour l’exclure.</div>' +
           '<input class="entity-search" type="search" placeholder="Rechercher une entité…" aria-label="Rechercher une entité">' +
