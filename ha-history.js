@@ -1,4 +1,4 @@
-/* HA-History 1.1.3 - Solaire-Domotique - MIT */
+/* HA-History 1.1.4 - Solaire-Domotique - MIT */
 const DEFAULTS = { title: "Historique", max_events: 10 };
 const CATEGORIES = [
   ["lights","Lumières","💡"],
@@ -298,7 +298,7 @@ class HaHistory extends HTMLElement {
         .options-title{font-size:13px;font-weight:600;margin-bottom:8px}
         .setting{display:flex;align-items:center;gap:8px;padding:9px 2px;border-top:1px solid var(--divider-color);font-size:12px}
         .setting label{flex:1}
-        .setting input[type=number]{width:62px;box-sizing:border-box;padding:6px 7px;border:1px solid var(--divider-color);border-radius:7px;background:var(--card-background-color);color:var(--primary-text-color);font-size:13px;text-align:center}
+        .setting input[type=text]{width:62px;box-sizing:border-box;padding:6px 7px;border:1px solid var(--divider-color);border-radius:7px;background:var(--card-background-color);color:var(--primary-text-color);font-size:13px;text-align:center}
         .setting .max-note{color:var(--secondary-text-color);font-size:11px;white-space:nowrap}
         .exclude-area{border-top:1px solid var(--divider-color);margin-top:10px;padding-top:10px}
         .exclude-title{font-size:13px;font-weight:600;margin-bottom:7px}
@@ -423,7 +423,7 @@ class HaHistory extends HTMLElement {
     this.shadowRoot.querySelector(".max-events")?.addEventListener("change", event => {
       const field = event.target;
       const parsed = Number.parseInt(field.value, 10);
-      this.maxEvents = Number.isFinite(parsed) ? Math.min(30, Math.max(1, parsed)) : 30;
+      this.maxEvents = Number.isFinite(parsed) ? Math.min(30, Math.max(1, parsed)) : 10;
       this.cfg.max_events = this.maxEvents;
       field.value = String(this.maxEvents);
       this.events = this.events.slice(0, this.maxEvents);
@@ -472,4 +472,4 @@ window.customCards = window.customCards || [];
 if (!window.customCards.some(card => card.type === "ha-history")) {
   window.customCards.push({type:"ha-history", name:"HA-History", description:"Chronologie des événements Home Assistant", preview:true});
 }
-console.info("%c HA-History %c 1.1.3 ", "color:white;background:#2675bf;font-weight:bold", "color:#2675bf;font-weight:bold");
+console.info("%c HA-History %c 1.1.4 ", "color:white;background:#2675bf;font-weight:bold", "color:#2675bf;font-weight:bold");
