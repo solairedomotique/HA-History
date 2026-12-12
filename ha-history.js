@@ -201,6 +201,8 @@ class HaHistory extends HTMLElement {
         }
       }
 
+      // Fusionner les événements reçus en direct pendant le chargement.
+      this.events.forEach(event => collected.set(event.id, event));
       this.events = Array.from(collected.values())
         .sort((a, b) => b.when - a.when)
         .slice(0, limit);
