@@ -1,3 +1,9 @@
+## 1.0.6
+- Ajout d'un curseur pour limiter le nombre d'entités différentes affichées (1 à 50, 10 par défaut).
+- La limite d'entités est enregistrée dans les préférences locales.
+- Remplacement du sélecteur d'exclusion par une liste des entités prises en charge avec une icône d'interdiction à droite : un clic exclut immédiatement l'entité.
+- Les entités exclues restent listées et peuvent être réintégrées avec le bouton ×.
+
 ## 1.0.4
 - Ajout d'une liste permettant d'exclure individuellement des entités du journal.
 - Sélecteur alimenté automatiquement avec les entités prises en charge par la carte.
