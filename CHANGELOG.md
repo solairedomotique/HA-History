@@ -1,3 +1,9 @@
+## 1.0.4
+- Ajout d'une liste permettant d'exclure individuellement des entités du journal.
+- Sélecteur alimenté automatiquement avec les entités prises en charge par la carte.
+- Possibilité de réintégrer une entité exclue.
+- Les exclusions sont conservées dans le navigateur et appliquées aux événements historiques et en direct.
+
 ## 1.0.3
 - Suppression des filtres visibles en haut de la carte.
 - Ajout d'un bouton crayon ouvrant les options d'affichage.
