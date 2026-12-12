@@ -249,7 +249,7 @@ class HaHistory extends HTMLElement {
   render() {
     if (!this.shadowRoot) return;
     const visible = this.events
-      .filter(event => this.enabled[event.category] !== false)
+      .filter(event => this.enabled[event.category] !== false && !this.excludedEntities.has(event.entity))
       .slice(0, this.cfg.max_events);
 
     const optionsHtml = CATEGORIES.map(([id,label,icon]) =>
