@@ -1,3 +1,7 @@
+## 1.0.7
+- Plafond du curseur « Nombre maximum d'entités » fixé à 30.
+- Les valeurs enregistrées supérieures à 30 sont ramenées à 30.
+
 ## 1.0.6
 - Ajout d'un curseur pour limiter le nombre d'entités différentes affichées (1 à 50, 10 par défaut).
 - La limite d'entités est enregistrée dans les préférences locales.
