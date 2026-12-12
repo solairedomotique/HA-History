@@ -1,4 +1,4 @@
-/* HA-History 1.1.2 - Solaire-Domotique - MIT */
+/* HA-History 1.1.3 - Solaire-Domotique - MIT */
 const DEFAULTS = { title: "Historique", max_events: 10 };
 const CATEGORIES = [
   ["lights","Lumières","💡"],
@@ -20,6 +20,7 @@ class HaHistory extends HTMLElement {
     this.events = [];
     this.seen = new Set();
     this.expandedEvents = new Set();
+    this.entityModalEvent = null;
     this.enabled = {...DEFAULT_ENABLED};
     this.optionsOpen = false;
     this.storageKey = "ha-history-options";
@@ -278,19 +279,12 @@ class HaHistory extends HTMLElement {
     const eventHtml = visible.map((event, index) => {
       const date = new Date(event.when);
       const icon = ICONS[event.category] || "•";
-      const hasDetail = event.category === "automations" && !!event.detail;
-      const expanded = this.expandedEvents.has(event.id);
-      const detailHtml = hasDetail
-        ? '<button class="more" data-event-detail="' + index + '">' + (expanded ? "Masquer les détails" : "En savoir plus") + '</button>' +
-          (expanded ? '<div class="event-detail"><strong>Détail du déclenchement</strong><div>' + this.escape(event.detail) +
-          '</div><small>Automatisation : ' + this.escape(event.entity) + '</small></div>' : '')
-        : '<small>' + this.escape(event.entity) + '</small>';
       return '<article><div class="icon">' + icon + '</div><div class="body"><strong>' +
         this.escape(event.name) + '</strong><div>' + this.escape(event.message) +
-        '</div>' + detailHtml + '</div><time><strong>' +
+        '</div><button class="more" data-show-entity="' + index + '">En savoir plus</button></div><time><strong>' +
         date.toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit",hour12:false}) +
         '</strong><span>' + date.toLocaleDateString("fr-FR",{day:"2-digit",month:"2-digit"}) +
-        '</span></time></article>';
+        '</span><button class="event-exclude" data-exclude-event="' + index + '" title="Exclure cette entité" aria-label="Exclure cette entité">×</button></time></article>';
     }).join("");
 
     this.shadowRoot.innerHTML = `
@@ -334,6 +328,16 @@ class HaHistory extends HTMLElement {
         .event-detail{margin-top:7px;padding:8px;border-left:3px solid var(--primary-color);background:var(--secondary-background-color);border-radius:4px;font-size:12px;overflow-wrap:anywhere}
         .event-detail strong{font-size:12px}.event-detail small{display:block;color:var(--secondary-text-color);margin-top:5px}
         time{display:flex;flex-direction:column;align-items:flex-end;gap:2px;color:var(--secondary-text-color);font-size:11px;white-space:nowrap}
+        .event-exclude{border:0;background:none;color:var(--error-color);font-size:22px;font-weight:600;line-height:1;cursor:pointer;padding:3px 5px}
+        .entity-modal-backdrop{position:fixed;inset:0;background:rgba(0,0,0,.48);z-index:20;display:flex;align-items:center;justify-content:center;padding:18px}
+        .entity-modal{width:min(420px,100%);background:var(--card-background-color);color:var(--primary-text-color);border-radius:14px;padding:18px;box-shadow:0 8px 30px rgba(0,0,0,.3)}
+        .modal-head{display:flex;align-items:center;justify-content:space-between;font-size:16px;font-weight:600;margin-bottom:14px}
+        .modal-close{border:0;background:none;color:var(--secondary-text-color);font-size:23px;cursor:pointer}
+        .entity-id{display:flex;align-items:center;gap:8px;padding:10px;border:1px solid var(--divider-color);border-radius:8px;overflow-wrap:anywhere}
+        .entity-id code{flex:1;font-size:13px;white-space:normal;overflow-wrap:anywhere}
+        .copy-entity{border:0;border-radius:7px;background:var(--primary-color);color:white;padding:8px 10px;cursor:pointer;font-size:16px}
+        .modal-label{font-size:11px;color:var(--secondary-text-color);margin:12px 0 5px}
+        .modal-detail{font-size:13px;overflow-wrap:anywhere}
         time strong{font-size:13px;color:var(--primary-text-color)}
         .empty{text-align:center;padding:24px;color:var(--secondary-text-color);font-size:13px}
         .foot{text-align:right;padding:0 16px 12px;color:var(--secondary-text-color);font-size:11px}
@@ -351,8 +355,57 @@ class HaHistory extends HTMLElement {
           '<div class="excluded-list">' + (excludedHtml || '<div class="empty">Aucune entité exclue.</div>') + '</div></div></div>' : ''}
         <section>${eventHtml || '<div class="empty">' + (this.loading ? "Chargement de l’historique…" : "Aucun événement pour cette catégorie.") + '</div>'}</section>
         <div class="foot">${visible.length} / ${this.cfg.max_events} événements</div>
-      </ha-card>`;
+      </ha-card>
+      ${this.entityModalEvent ? '<div class="entity-modal-backdrop" role="presentation"><div class="entity-modal" role="dialog" aria-modal="true" aria-label="Détail de l’entité">' +
+        '<div class="modal-head"><span>Détail de l’entité</span><button class="modal-close" aria-label="Fermer">×</button></div>' +
+        '<div class="modal-label">Nom</div><div class="modal-detail">' + this.escape(this.entityModalEvent.name || this.entityModalEvent.entity) + '</div>' +
+        '<div class="modal-label">Identifiant de l’entité</div><div class="entity-id"><code>' + this.escape(this.entityModalEvent.entity) + '</code><button class="copy-entity" title="Copier l’identifiant" aria-label="Copier l’identifiant">▢</button></div>' +
+        (this.entityModalEvent.detail ? '<div class="modal-label">Détail du déclenchement</div><div class="modal-detail">' + this.escape(this.entityModalEvent.detail) + '</div>' : '') +
+        '</div></div>' : ''}`;
 
+    this.shadowRoot.querySelectorAll("[data-show-entity]").forEach(button => {
+      button.addEventListener("click", () => {
+        this.entityModalEvent = visible[Number(button.dataset.showEntity)] || null;
+        this.render();
+      });
+    });
+    this.shadowRoot.querySelector(".modal-close")?.addEventListener("click", () => {
+      this.entityModalEvent = null;
+      this.render();
+    });
+    this.shadowRoot.querySelector(".entity-modal-backdrop")?.addEventListener("click", event => {
+      if (event.target.classList.contains("entity-modal-backdrop")) {
+        this.entityModalEvent = null;
+        this.render();
+      }
+    });
+    this.shadowRoot.querySelector(".copy-entity")?.addEventListener("click", async () => {
+      const id = this.entityModalEvent?.entity;
+      if (!id) return;
+      try {
+        await navigator.clipboard.writeText(id);
+        const button = this.shadowRoot.querySelector(".copy-entity");
+        if (button) button.textContent = "✓";
+      } catch (_) {
+        const field = document.createElement("textarea");
+        field.value = id;
+        this.shadowRoot.appendChild(field);
+        field.select();
+        try { document.execCommand("copy"); } catch (_) {}
+        field.remove();
+      }
+    });
+    this.shadowRoot.querySelectorAll("[data-exclude-event]").forEach(button => {
+      button.addEventListener("click", () => {
+        const event = visible[Number(button.dataset.excludeEvent)];
+        if (!event) return;
+        this.excludedEntities.add(event.entity);
+        this.events = this.events.filter(item => item.entity !== event.entity);
+        this.entityModalEvent = null;
+        this.saveOptions();
+        this.render();
+      });
+    });
     this.shadowRoot.querySelectorAll("[data-event-detail]").forEach(button => {
       button.addEventListener("click", () => {
         const event = visible[Number(button.dataset.eventDetail)];
@@ -419,4 +472,4 @@ window.customCards = window.customCards || [];
 if (!window.customCards.some(card => card.type === "ha-history")) {
   window.customCards.push({type:"ha-history", name:"HA-History", description:"Chronologie des événements Home Assistant", preview:true});
 }
-console.info("%c HA-History %c 1.1.2 ", "color:white;background:#2675bf;font-weight:bold", "color:#2675bf;font-weight:bold");
+console.info("%c HA-History %c 1.1.3 ", "color:white;background:#2675bf;font-weight:bold", "color:#2675bf;font-weight:bold");
