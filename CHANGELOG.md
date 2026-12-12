@@ -1,3 +1,8 @@
+## 1.1.4
+- Confirmation et remise en évidence des interrupteurs de catégories dans le menu du crayon : lumières, automatisations, prises, présence, téléphone et mouvement.
+- Champ texte du nombre d'événements correctement stylé et éditable, valeur par défaut 10, maximum 30.
+- Correction de la valeur de secours du champ : 10 au lieu de 30.
+
 ## 1.1.3
 - Les identifiants techniques ne sont plus affichés directement sous chaque événement.
 - Ajout d'un lien « En savoir plus » ouvrant une fenêtre avec le nom et l'identifiant complet de l'entité.
