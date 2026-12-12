@@ -1,3 +1,8 @@
+## 1.0.2
+- Correction de la récupération de l'historique : recherche progressive jusqu'à obtenir les 30 événements les plus récents.
+- Suppression du paramètre de période fixe `hours_to_show` (168 heures).
+- La liste interne est désormais limitée à 30 événements et se met à jour en direct.
+
 # Changelog
 
 ## 1.0.1
