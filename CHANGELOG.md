@@ -1,3 +1,10 @@
+## 1.0.3
+- Suppression des filtres visibles en haut de la carte.
+- Ajout d'un bouton crayon ouvrant les options d'affichage.
+- Ajout d'interrupteurs pour activer/désactiver Lumières, Automatisations, Prises, Présence, Téléphone et Mouvement.
+- Préférences conservées dans le stockage local du navigateur.
+- Les téléphones sont détectés via les entités `device_tracker.*`.
+
 ## 1.0.2
 - Correction de la récupération de l'historique : recherche progressive jusqu'à obtenir les 30 événements les plus récents.
 - Suppression du paramètre de période fixe `hours_to_show` (168 heures).
