@@ -1,4 +1,4 @@
-/* HA-History 1.0.7 - Solaire-Domotique - MIT */
+/* HA-History 1.0.8 - Solaire-Domotique - MIT */
 const DEFAULTS = { title: "Historique", max_events: 30 };
 const CATEGORIES = [
   ["lights","Lumières","💡"],
@@ -19,6 +19,7 @@ class HaHistory extends HTMLElement {
     this.cfg = {...DEFAULTS};
     this.events = [];
     this.seen = new Set();
+    this.expandedEvents = new Set();
     this.enabled = {...DEFAULT_ENABLED};
     this.optionsOpen = false;
     this.storageKey = "ha-history-options";
@@ -86,7 +87,7 @@ class HaHistory extends HTMLElement {
     }[char]));
   }
 
-  makeEvent(id, name, message, timestamp, category) {
+  makeEvent(id, name, message, timestamp, category, detail = "") {
     const time = new Date(timestamp || Date.now()).getTime();
     if (!id || !Number.isFinite(time)) return null;
     const event = {
@@ -94,6 +95,7 @@ class HaHistory extends HTMLElement {
       entity: id,
       name: this.entityName(id, name),
       message: message || "Changement d’état",
+      detail: detail || "",
       when: time,
       category: category || this.category(id)
     };
@@ -204,9 +206,10 @@ class HaHistory extends HTMLElement {
             const event = this.makeEvent(
               id,
               entry.name,
-              entry.message || "Événement",
+              category === "automations" ? "Déclenchée" : (entry.message || "Événement"),
               entry.when,
-              category
+              category,
+              category === "automations" ? (entry.message || "") : ""
             );
             if (event) collected.set(event.id, event);
           });
@@ -277,12 +280,19 @@ class HaHistory extends HTMLElement {
       '<small>' + this.escape(id) + '</small></span><button class="remove-exclusion" data-remove-exclusion="' +
       this.escape(id) + '" title="Réintégrer cette entité">×</button></div>'
     ).join("");
-    const eventHtml = visible.map(event => {
+    const eventHtml = visible.map((event, index) => {
       const date = new Date(event.when);
       const icon = ICONS[event.category] || "•";
+      const hasDetail = event.category === "automations" && !!event.detail;
+      const expanded = this.expandedEvents.has(event.id);
+      const detailHtml = hasDetail
+        ? '<button class="more" data-event-detail="' + index + '">' + (expanded ? "Masquer les détails" : "En savoir plus") + '</button>' +
+          (expanded ? '<div class="event-detail"><strong>Détail du déclenchement</strong><div>' + this.escape(event.detail) +
+          '</div><small>Automatisation : ' + this.escape(event.entity) + '</small></div>' : '')
+        : '<small>' + this.escape(event.entity) + '</small>';
       return '<article><div class="icon">' + icon + '</div><div class="body"><strong>' +
         this.escape(event.name) + '</strong><div>' + this.escape(event.message) +
-        '</div><small>' + this.escape(event.entity) + '</small></div><time><strong>' +
+        '</div>' + detailHtml + '</div><time><strong>' +
         date.toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit",hour12:false}) +
         '</strong><span>' + date.toLocaleDateString("fr-FR",{day:"2-digit",month:"2-digit"}) +
         '</span></time></article>';
@@ -321,6 +331,9 @@ class HaHistory extends HTMLElement {
         .icon{width:30px;height:30px;flex:0 0 30px;border-radius:50%;background:var(--secondary-background-color);display:grid;place-items:center}
         .body{min-width:0;flex:1;font-size:13px;overflow-wrap:anywhere}
         .body strong{font-size:14px}.body small{display:block;color:var(--secondary-text-color);font-size:11px;margin-top:3px}
+        .more{border:0;background:none;color:var(--primary-color);padding:4px 0 0;font:inherit;font-size:12px;text-decoration:underline;cursor:pointer}
+        .event-detail{margin-top:7px;padding:8px;border-left:3px solid var(--primary-color);background:var(--secondary-background-color);border-radius:4px;font-size:12px;overflow-wrap:anywhere}
+        .event-detail strong{font-size:12px}.event-detail small{display:block;color:var(--secondary-text-color);margin-top:5px}
         time{display:flex;flex-direction:column;align-items:flex-end;gap:2px;color:var(--secondary-text-color);font-size:11px;white-space:nowrap}
         time strong{font-size:13px;color:var(--primary-text-color)}
         .empty{text-align:center;padding:24px;color:var(--secondary-text-color);font-size:13px}
@@ -339,6 +352,15 @@ class HaHistory extends HTMLElement {
         <div class="foot">${visible.length} / ${this.cfg.max_events} événements</div>
       </ha-card>`;
 
+    this.shadowRoot.querySelectorAll("[data-event-detail]").forEach(button => {
+      button.addEventListener("click", () => {
+        const event = visible[Number(button.dataset.eventDetail)];
+        if (!event) return;
+        if (this.expandedEvents.has(event.id)) this.expandedEvents.delete(event.id);
+        else this.expandedEvents.add(event.id);
+        this.render();
+      });
+    });
     this.shadowRoot.querySelector(".refresh")?.addEventListener("click", () => this.load());
     this.shadowRoot.querySelector(".pencil")?.addEventListener("click", () => {
       this.optionsOpen = !this.optionsOpen;
@@ -381,4 +403,4 @@ window.customCards = window.customCards || [];
 if (!window.customCards.some(card => card.type === "ha-history")) {
   window.customCards.push({type:"ha-history", name:"HA-History", description:"Chronologie des événements Home Assistant", preview:true});
 }
-console.info("%c HA-History %c 1.0.7 ", "color:white;background:#2675bf;font-weight:bold", "color:#2675bf;font-weight:bold");
+console.info("%c HA-History %c 1.0.8 ", "color:white;background:#2675bf;font-weight:bold", "color:#2675bf;font-weight:bold");
