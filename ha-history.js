@@ -1,4 +1,4 @@
-/* HA-History 1.0.3 - Solaire-Domotique - MIT */
+/* HA-History 1.0.4 - Solaire-Domotique - MIT */
 const DEFAULTS = { title: "Historique", max_events: 30 };
 const CATEGORIES = [
   ["lights","Lumières","💡"],
@@ -22,6 +22,8 @@ class HaHistory extends HTMLElement {
     this.enabled = {...DEFAULT_ENABLED};
     this.optionsOpen = false;
     this.storageKey = "ha-history-options";
+    this.excludedEntities = new Set();
+    this.entityToExclude = "";
     this.loading = false;
     this.lastLoad = 0;
     this.hassRef = null;
@@ -34,7 +36,10 @@ class HaHistory extends HTMLElement {
     this.cfg = {...DEFAULTS, ...config};
     try {
       const saved = JSON.parse(localStorage.getItem(this.storageKey) || "null");
-      if (saved && typeof saved === "object") this.enabled = {...DEFAULT_ENABLED, ...saved};
+      if (saved && typeof saved === "object") {
+        this.enabled = {...DEFAULT_ENABLED, ...(saved.enabled || saved)};
+        this.excludedEntities = new Set(Array.isArray(saved.excludedEntities) ? saved.excludedEntities : []);
+      }
     } catch (_) {}
     this.cfg.max_events = Math.min(100, Math.max(1, Number(this.cfg.max_events) || 30));
     this.render();
@@ -95,7 +100,7 @@ class HaHistory extends HTMLElement {
   }
 
   addEvent(event) {
-    if (!event || this.seen.has(event.id)) return;
+    if (!event || this.excludedEntities.has(event.entity) || this.seen.has(event.id)) return;
     this.seen.add(event.id);
     this.events.push(event);
     this.events.sort((a,b) => b.when - a.when);
@@ -192,7 +197,7 @@ class HaHistory extends HTMLElement {
         if (Array.isArray(entries)) {
           entries.forEach(entry => {
             const id = entry?.entity_id;
-            if (!id || !allowed.has(id)) return;
+            if (!id || !allowed.has(id) || this.excludedEntities.has(id)) return;
             const category = this.category(id, this.hass.states?.[id]?.attributes || {});
             if (!category) return;
             const event = this.makeEvent(
@@ -232,6 +237,15 @@ class HaHistory extends HTMLElement {
     }
   }
 
+  saveOptions() {
+    try {
+      localStorage.setItem(this.storageKey, JSON.stringify({
+        enabled: this.enabled,
+        excludedEntities: Array.from(this.excludedEntities)
+      }));
+    } catch (_) {}
+  }
+
   render() {
     if (!this.shadowRoot) return;
     const visible = this.events
@@ -245,6 +259,17 @@ class HaHistory extends HTMLElement {
       '><span class="switch"></span></label>'
     ).join("");
 
+    const entityOptions = Object.entries(this.hass?.states || {})
+      .filter(([id, state]) => this.category(id, state?.attributes || {}) !== null)
+      .sort((a,b) => this.entityName(a[0]).localeCompare(this.entityName(b[0]), "fr"))
+      .map(([id]) => '<option value="' + this.escape(id) + '">' +
+        this.escape(this.entityName(id)) + ' — ' + this.escape(id) + '</option>')
+      .join("");
+    const excludedHtml = Array.from(this.excludedEntities).sort().map(id =>
+      '<div class="excluded-item"><span>' + this.escape(this.entityName(id)) +
+      '<small>' + this.escape(id) + '</small></span><button class="remove-exclusion" data-remove-exclusion="' +
+      this.escape(id) + '" title="Réintégrer cette entité">×</button></div>'
+    ).join("");
     const eventHtml = visible.map(event => {
       const date = new Date(event.when);
       const icon = ICONS[event.category] || "•";
@@ -265,6 +290,15 @@ class HaHistory extends HTMLElement {
         .action{border:0;background:none;color:var(--secondary-text-color);font-size:21px;cursor:pointer;padding:2px 4px}
         .options{margin:0 14px 12px;padding:12px;border:1px solid var(--divider-color);border-radius:12px;background:var(--secondary-background-color)}
         .options-title{font-size:13px;font-weight:600;margin-bottom:8px}
+        .exclude-area{border-top:1px solid var(--divider-color);margin-top:10px;padding-top:10px}
+        .exclude-title{font-size:13px;font-weight:600;margin-bottom:7px}
+        .exclude-controls{display:flex;gap:6px}
+        .exclude-controls select{min-width:0;flex:1;background:var(--card-background-color);color:var(--primary-text-color);border:1px solid var(--divider-color);border-radius:8px;padding:7px;font-size:12px}
+        .exclude-controls button{border:0;border-radius:8px;background:var(--primary-color);color:white;padding:7px 10px;font-size:12px}
+        .excluded-list{margin-top:8px;max-height:130px;overflow:auto}
+        .excluded-item{display:flex;justify-content:space-between;align-items:center;padding:6px 2px;border-top:1px solid var(--divider-color);font-size:12px}
+        .excluded-item small{display:block;color:var(--secondary-text-color);font-size:10px}
+        .remove-exclusion{border:0;background:none;color:var(--error-color);font-size:18px;cursor:pointer}
         .option{display:flex;align-items:center;justify-content:space-between;padding:8px 2px;font-size:13px;cursor:pointer}
         .option+.option{border-top:1px solid var(--divider-color)}
         .option input{position:absolute;opacity:0;width:1px;height:1px}
@@ -287,7 +321,11 @@ class HaHistory extends HTMLElement {
           <button class="action refresh" title="Actualiser" aria-label="Actualiser">↻</button>
           <button class="action pencil" title="Options" aria-label="Options">✎</button>
         </div></header>
-        ${this.optionsOpen ? '<div class="options"><div class="options-title">Afficher les événements</div>' + optionsHtml + '</div>' : ''}
+        ${this.optionsOpen ? '<div class="options"><div class="options-title">Afficher les événements</div>' + optionsHtml +
+          '<div class="exclude-area"><div class="exclude-title">Exclure des entités précises</div>' +
+          '<div class="exclude-controls"><select class="entity-select"><option value="">Choisir une entité…</option>' + entityOptions +
+          '</select><button class="add-exclusion">Exclure</button></div>' +
+          '<div class="excluded-list">' + (excludedHtml || '<div class="empty">Aucune entité exclue.</div>') + '</div></div></div>' : ''}
         <section>${eventHtml || '<div class="empty">' + (this.loading ? "Chargement de l’historique…" : "Aucun événement pour cette catégorie.") + '</div>'}</section>
         <div class="foot">${visible.length} / ${this.cfg.max_events} événements</div>
       </ha-card>`;
@@ -297,10 +335,26 @@ class HaHistory extends HTMLElement {
       this.optionsOpen = !this.optionsOpen;
       this.render();
     });
+    this.shadowRoot.querySelector(".add-exclusion")?.addEventListener("click", () => {
+      const select = this.shadowRoot.querySelector(".entity-select");
+      const id = select?.value;
+      if (!id) return;
+      this.excludedEntities.add(id);
+      this.saveOptions();
+      this.render();
+    });
+    this.shadowRoot.querySelectorAll("[data-remove-exclusion]").forEach(button => {
+      button.addEventListener("click", () => {
+        this.excludedEntities.delete(button.dataset.removeExclusion);
+        this.saveOptions();
+        this.render();
+        this.load();
+      });
+    });
     this.shadowRoot.querySelectorAll("[data-option]").forEach(input => {
       input.addEventListener("change", () => {
         this.enabled[input.dataset.option] = input.checked;
-        try { localStorage.setItem(this.storageKey, JSON.stringify(this.enabled)); } catch (_) {}
+        this.saveOptions();
         this.render();
       });
     });
@@ -316,4 +370,4 @@ window.customCards = window.customCards || [];
 if (!window.customCards.some(card => card.type === "ha-history")) {
   window.customCards.push({type:"ha-history", name:"HA-History", description:"Chronologie des événements Home Assistant", preview:true});
 }
-console.info("%c HA-History %c 1.0.3 ", "color:white;background:#2675bf;font-weight:bold", "color:#2675bf;font-weight:bold");
+console.info("%c HA-History %c 1.0.4 ", "color:white;background:#2675bf;font-weight:bold", "color:#2675bf;font-weight:bold");
