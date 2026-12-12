@@ -1,3 +1,8 @@
+## 1.0.8
+- Les événements d'automatisation affichent désormais un résumé français « Déclenchée ».
+- Le texte technique du déclencheur est masqué derrière un lien « En savoir plus ».
+- Le détail développé affiche le message du déclencheur et l'identifiant de l'automatisation.
+
 ## 1.0.7
 - Plafond du curseur « Nombre maximum d'entités » fixé à 30.
 - Les valeurs enregistrées supérieures à 30 sont ramenées à 30.
