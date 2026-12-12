@@ -261,10 +261,17 @@ class HaHistory extends HTMLElement {
         :host{display:block;color:var(--primary-text-color);font-family:Roboto,Noto,sans-serif}
         ha-card{background:var(--ha-card-background,var(--card-background-color));border-radius:var(--ha-card-border-radius,12px);overflow:hidden}
         header{display:flex;justify-content:space-between;align-items:center;padding:16px;font-size:18px;font-weight:600}
-        .refresh{border:0;background:none;color:var(--secondary-text-color);font-size:22px;cursor:pointer}
-        nav{display:flex;gap:6px;overflow-x:auto;padding:0 12px 12px}
-        .filter{white-space:nowrap;border:1px solid var(--divider-color);border-radius:18px;padding:5px 10px;background:none;color:var(--primary-text-color);font-size:12px}
-        .filter.active{background:var(--primary-color);color:white}
+        .actions{display:flex;align-items:center;gap:8px}
+        .action{border:0;background:none;color:var(--secondary-text-color);font-size:21px;cursor:pointer;padding:2px 4px}
+        .options{margin:0 14px 12px;padding:12px;border:1px solid var(--divider-color);border-radius:12px;background:var(--secondary-background-color)}
+        .options-title{font-size:13px;font-weight:600;margin-bottom:8px}
+        .option{display:flex;align-items:center;justify-content:space-between;padding:8px 2px;font-size:13px;cursor:pointer}
+        .option+.option{border-top:1px solid var(--divider-color)}
+        .option input{position:absolute;opacity:0;width:1px;height:1px}
+        .switch{width:36px;height:20px;border-radius:20px;background:var(--disabled-text-color);position:relative;transition:background .15s}
+        .switch:after{content:"";position:absolute;width:16px;height:16px;left:2px;top:2px;border-radius:50%;background:white;transition:transform .15s}
+        .option input:checked+.switch{background:var(--primary-color)}
+        .option input:checked+.switch:after{transform:translateX(16px)}
         section{padding:0 14px 8px}
         article{display:flex;gap:11px;align-items:flex-start;padding:11px 2px;border-top:1px solid var(--divider-color)}
         .icon{width:30px;height:30px;flex:0 0 30px;border-radius:50%;background:var(--secondary-background-color);display:grid;place-items:center}
