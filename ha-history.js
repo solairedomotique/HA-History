@@ -1,8 +1,16 @@
-/* HA-History 1.0.2 - Solaire-Domotique - MIT */
-const DEFAULTS = { title: "Historique", max_events: 30, show_filters: true };
-const FILTERS = [["all","Tout"],["lights","Lumières"],["automations","Automatisations"],["switches","Prises / interrupteurs"],["presence","Présence"],["motion","Mouvements"]];
-const DOMAIN_CATEGORY = { light:"lights", switch:"switches", automation:"automations", script:"automations", person:"presence" };
-const ICONS = { lights:"💡", automations:"⚙️", switches:"🔌", presence:"👤", motion:"🚶" };
+/* HA-History 1.0.3 - Solaire-Domotique - MIT */
+const DEFAULTS = { title: "Historique", max_events: 30 };
+const CATEGORIES = [
+  ["lights","Lumières","💡"],
+  ["automations","Automatisations","⚙️"],
+  ["switches","Prises","🔌"],
+  ["presence","Présence","👤"],
+  ["phones","Téléphone","📱"],
+  ["motion","Mouvement","🚶"]
+];
+const DOMAIN_CATEGORY = { light:"lights", switch:"switches", automation:"automations", script:"automations", person:"presence", device_tracker:"phones" };
+const ICONS = { lights:"💡", automations:"⚙️", switches:"🔌", presence:"👤", phones:"📱", motion:"🚶" };
+const DEFAULT_ENABLED = { lights:true, automations:true, switches:true, presence:true, phones:true, motion:true };
 
 class HaHistory extends HTMLElement {
   constructor() {
@@ -11,7 +19,9 @@ class HaHistory extends HTMLElement {
     this.cfg = {...DEFAULTS};
     this.events = [];
     this.seen = new Set();
-    this.filter = "all";
+    this.enabled = {...DEFAULT_ENABLED};
+    this.optionsOpen = false;
+    this.storageKey = "ha-history-options";
     this.loading = false;
     this.lastLoad = 0;
     this.hassRef = null;
@@ -22,6 +32,10 @@ class HaHistory extends HTMLElement {
   setConfig(config) {
     if (!config || typeof config !== "object") throw new Error("Configuration HA-History invalide");
     this.cfg = {...DEFAULTS, ...config};
+    try {
+      const saved = JSON.parse(localStorage.getItem(this.storageKey) || "null");
+      if (saved && typeof saved === "object") this.enabled = {...DEFAULT_ENABLED, ...saved};
+    } catch (_) {}
     this.cfg.max_events = Math.min(100, Math.max(1, Number(this.cfg.max_events) || 30));
     this.render();
     if (this.hass) this.load();
@@ -221,14 +235,15 @@ class HaHistory extends HTMLElement {
   render() {
     if (!this.shadowRoot) return;
     const visible = this.events
-      .filter(event => this.filter === "all" || event.category === this.filter)
+      .filter(event => this.enabled[event.category] !== false)
       .slice(0, this.cfg.max_events);
 
-    const filterHtml = this.cfg.show_filters
-      ? FILTERS.map(([id,label]) =>
-          '<button class="filter ' + (this.filter === id ? "active" : "") + '" data-filter="' + id + '">' + label + '</button>'
-        ).join("")
-      : "";
+    const optionsHtml = CATEGORIES.map(([id,label,icon]) =>
+      '<label class="option"><span class="option-name">' + icon + ' ' + label +
+      '</span><input type="checkbox" data-option="' + id + '"' +
+      (this.enabled[id] !== false ? ' checked' : '') +
+      '><span class="switch"></span></label>'
+    ).join("");
 
     const eventHtml = visible.map(event => {
       const date = new Date(event.when);
@@ -261,16 +276,27 @@ class HaHistory extends HTMLElement {
         .foot{text-align:right;padding:0 16px 12px;color:var(--secondary-text-color);font-size:11px}
       </style>
       <ha-card>
-        <header><span>${this.escape(this.cfg.title)}</span><button class="refresh" title="Actualiser" aria-label="Actualiser">↻</button></header>
-        <nav>${filterHtml}</nav>
+        <header><span>${this.escape(this.cfg.title)}</span><div class="actions">
+          <button class="action refresh" title="Actualiser" aria-label="Actualiser">↻</button>
+          <button class="action pencil" title="Options" aria-label="Options">✎</button>
+        </div></header>
+        ${this.optionsOpen ? '<div class="options"><div class="options-title">Afficher les événements</div>' + optionsHtml + '</div>' : ''}
         <section>${eventHtml || '<div class="empty">' + (this.loading ? "Chargement de l’historique…" : "Aucun événement pour cette catégorie.") + '</div>'}</section>
         <div class="foot">${visible.length} / ${this.cfg.max_events} événements</div>
       </ha-card>`;
 
-    this.shadowRoot.querySelectorAll("[data-filter]").forEach(button => {
-      button.addEventListener("click", () => { this.filter = button.dataset.filter; this.render(); });
-    });
     this.shadowRoot.querySelector(".refresh")?.addEventListener("click", () => this.load());
+    this.shadowRoot.querySelector(".pencil")?.addEventListener("click", () => {
+      this.optionsOpen = !this.optionsOpen;
+      this.render();
+    });
+    this.shadowRoot.querySelectorAll("[data-option]").forEach(input => {
+      input.addEventListener("change", () => {
+        this.enabled[input.dataset.option] = input.checked;
+        try { localStorage.setItem(this.storageKey, JSON.stringify(this.enabled)); } catch (_) {}
+        this.render();
+      });
+    });
   }
 
   disconnectedCallback() {
@@ -283,4 +309,4 @@ window.customCards = window.customCards || [];
 if (!window.customCards.some(card => card.type === "ha-history")) {
   window.customCards.push({type:"ha-history", name:"HA-History", description:"Chronologie des événements Home Assistant", preview:true});
 }
-console.info("%c HA-History %c 1.0.2 ", "color:white;background:#2675bf;font-weight:bold", "color:#2675bf;font-weight:bold");
+console.info("%c HA-History %c 1.0.3 ", "color:white;background:#2675bf;font-weight:bold", "color:#2675bf;font-weight:bold");
