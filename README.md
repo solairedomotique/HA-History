@@ -8,7 +8,8 @@ Carte Lovelace Home Assistant : chronologie automatique des événements de la m
 - Actualisation en direct lors des changements d'état.
 - 30 événements par défaut, du plus récent au plus ancien.
 - Filtres : Tout, Lumières, Automatisations, Prises / interrupteurs, Présence, Sécurité et Autres.
-- Les capteurs numériques ne remontent que les variations significatives (10 % par défaut, avec un seuil minimal adapté à l'unité).
+- Filtrage strict : aucun capteur numérique (puissance, énergie, température, réseau, débit, etc.) n'est affiché.
+- Les détecteurs binaires sont limités aux classes mouvement et occupation.
 - Interface française, heure sur 24 h et thème Home Assistant.
 - Aucun backend Python et aucune modification de configuration.yaml.
 
@@ -40,7 +41,7 @@ numeric_min_delta: 0
 | max_events | 30 | Nombre affiché (1 à 100) |
 | hours_to_show | 168 | Période interrogée en heures (1 à 8760) |
 | show_filters | true | Affiche les filtres |
-| numeric_min_delta | 0 | Seuil absolu facultatif pour les capteurs numériques ; 0 active les seuils automatiques |
+| show_filters | true | Affiche les filtres par catégorie |
 
 ## Limites
 - Les événements anciens dépendent de la rétention de Recorder. Une donnée purgée ne peut pas être récupérée.
