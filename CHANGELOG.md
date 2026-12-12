@@ -1,3 +1,9 @@
+## 1.1.5
+- Détection du mode édition natif Home Assistant via les propriétés `preview` et `editMode` transmises par Lovelace.
+- Suppression des boutons actualiser et crayon de l'en-tête.
+- Affichage des options de gestion et des croix d'exclusion uniquement en mode édition du tableau de bord.
+- En mode normal, affichage de l'historique seul avec le lien « En savoir plus ».
+
 ## 1.1.4
 - Confirmation et remise en évidence des interrupteurs de catégories dans le menu du crayon : lumières, automatisations, prises, présence, téléphone et mouvement.
 - Champ texte du nombre d'événements correctement stylé et éditable, valeur par défaut 10, maximum 30.
