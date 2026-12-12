@@ -1,4 +1,4 @@
-/* HA-History 1.1.4 - Solaire-Domotique - MIT */
+/* HA-History 1.1.5 - Solaire-Domotique - MIT */
 const DEFAULTS = { title: "Historique", max_events: 10 };
 const CATEGORIES = [
   ["lights","Lumières","💡"],
@@ -31,7 +31,23 @@ class HaHistory extends HTMLElement {
     this.hassRef = null;
     this.unsubscribers = [];
     this._refreshTimer = null;
+    this._preview = false;
+    this._editMode = false;
   }
+
+  set preview(value) {
+    this._preview = Boolean(value);
+    this.render();
+  }
+  get preview() { return this._preview; }
+
+  set editMode(value) {
+    this._editMode = Boolean(value);
+    this.render();
+  }
+  get editMode() { return this._editMode; }
+
+  get isEditMode() { return this._preview || this._editMode; }
 
   setConfig(config) {
     if (!config || typeof config !== "object") throw new Error("Configuration HA-History invalide");
@@ -284,7 +300,7 @@ class HaHistory extends HTMLElement {
         '</div><button class="more" data-show-entity="' + index + '">En savoir plus</button></div><time><strong>' +
         date.toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit",hour12:false}) +
         '</strong><span>' + date.toLocaleDateString("fr-FR",{day:"2-digit",month:"2-digit"}) +
-        '</span><button class="event-exclude" data-exclude-event="' + index + '" title="Exclure cette entité" aria-label="Exclure cette entité">×</button></time></article>';
+        '</span>' + (this.isEditMode ? '<button class="event-exclude" data-exclude-event="' + index + '" title="Exclure cette entité" aria-label="Exclure cette entité">×</button>' : '') + '</time></article>';
     }).join("");
 
     this.shadowRoot.innerHTML = `
@@ -344,10 +360,9 @@ class HaHistory extends HTMLElement {
       </style>
       <ha-card>
         <header><span>${this.escape(this.cfg.title)}</span><div class="actions">
-          <button class="action refresh" title="Actualiser" aria-label="Actualiser">↻</button>
-          <button class="action pencil" title="Options" aria-label="Options">✎</button>
+
         </div></header>
-        ${this.optionsOpen ? '<div class="options"><div class="options-title">Afficher les événements</div>' + optionsHtml + '<div class="setting"><label for="max-events">Nombre d’événements à afficher</label><input id="max-events" class="max-events" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="2" autocomplete="off" value="' + this.cfg.max_events + '"><span class="max-note">Max. 30</span></div>' +
+        ${this.isEditMode ? '<div class="options"><div class="options-title">Afficher les événements</div>' + optionsHtml + '<div class="setting"><label for="max-events">Nombre d’événements à afficher</label><input id="max-events" class="max-events" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="2" autocomplete="off" value="' + this.cfg.max_events + '"><span class="max-note">Max. 30</span></div>' +
           '<div class="exclude-area"><div class="exclude-title">Exclure des entités précises</div>' +
           '<div class="exclude-help">Clique sur × à droite d’une entité pour l’exclure.</div>' +
           '<input class="entity-search" type="search" placeholder="Rechercher une entité…" aria-label="Rechercher une entité">' +
@@ -472,4 +487,4 @@ window.customCards = window.customCards || [];
 if (!window.customCards.some(card => card.type === "ha-history")) {
   window.customCards.push({type:"ha-history", name:"HA-History", description:"Chronologie des événements Home Assistant", preview:true});
 }
-console.info("%c HA-History %c 1.1.4 ", "color:white;background:#2675bf;font-weight:bold", "color:#2675bf;font-weight:bold");
+console.info("%c HA-History %c 1.1.5 ", "color:white;background:#2675bf;font-weight:bold", "color:#2675bf;font-weight:bold");
