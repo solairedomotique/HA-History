@@ -1,3 +1,8 @@
+## 1.1.0
+- Remplacement du curseur par un champ numérique pour choisir le nombre d'entités distinctes affichées dans l'historique.
+- Valeur réglable de 1 à 30, avec plafond appliqué même si une valeur supérieure est saisie.
+- La liste complète des entités prises en charge reste disponible dans le menu d'exclusion avec la recherche.
+
 ## 1.0.9
 - Remplacement de l'icône d'exclusion par une croix × à droite de chaque entité dans le menu d'édition.
 - Ajout d'un champ de recherche filtrant instantanément la liste des entités par nom ou identifiant.
