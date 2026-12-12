@@ -1,5 +1,5 @@
-/* HA-History 1.0.1 - Solaire-Domotique - MIT */
-const DEFAULTS = { title: "Historique", max_events: 30, hours_to_show: 168, show_filters: true };
+/* HA-History 1.0.2 - Solaire-Domotique - MIT */
+const DEFAULTS = { title: "Historique", max_events: 30, show_filters: true };
 const FILTERS = [["all","Tout"],["lights","Lumières"],["automations","Automatisations"],["switches","Prises / interrupteurs"],["presence","Présence"],["motion","Mouvements"]];
 const DOMAIN_CATEGORY = { light:"lights", switch:"switches", automation:"automations", script:"automations", person:"presence" };
 const ICONS = { lights:"💡", automations:"⚙️", switches:"🔌", presence:"👤", motion:"🚶" };
@@ -23,7 +23,6 @@ class HaHistory extends HTMLElement {
     if (!config || typeof config !== "object") throw new Error("Configuration HA-History invalide");
     this.cfg = {...DEFAULTS, ...config};
     this.cfg.max_events = Math.min(100, Math.max(1, Number(this.cfg.max_events) || 30));
-    this.cfg.hours_to_show = Math.min(8760, Math.max(1, Number(this.cfg.hours_to_show) || 168));
     this.render();
     if (this.hass) this.load();
   }
@@ -41,7 +40,7 @@ class HaHistory extends HTMLElement {
   }
   get hass() { return this._hass; }
   getCardSize() { return 5; }
-  static getStubConfig() { return {title:"Historique", max_events:30, hours_to_show:168}; }
+  static getStubConfig() { return {title:"Historique", max_events:30}; }
 
   category(entityId, attrs = {}) {
     const domain = String(entityId || "").split(".")[0];
@@ -86,7 +85,7 @@ class HaHistory extends HTMLElement {
     this.seen.add(event.id);
     this.events.push(event);
     this.events.sort((a,b) => b.when - a.when);
-    this.events = this.events.slice(0, Math.max(100, this.cfg.max_events * 5));
+    this.events = this.events.slice(0, this.cfg.max_events);
     if (this.seen.size > 1500) this.seen = new Set(this.events.map(item => item.id));
     this.render();
   }
@@ -155,33 +154,62 @@ class HaHistory extends HTMLElement {
   async load() {
     if (!this.hass?.callApi || this.loading) return;
     this.loading = true;
-    this.lastLoad = Date.now();
-    const end = new Date();
-    const start = new Date(end.getTime() - this.cfg.hours_to_show * 3600000);
-    const startPath = encodeURIComponent(start.toISOString());
+    this.render();
+
+    const limit = this.cfg.max_events;
+    const allowed = this.allowedEntities();
+    const collected = new Map(this.events.map(event => [event.id, event]));
+    let cursor = new Date();
+    let windowHours = 1;
+    let requests = 0;
+
     try {
-      const entries = await this.hass.callApi(
-        "GET",
-        "logbook/" + startPath + "?end_time=" + encodeURIComponent(end.toISOString())
-      );
-      const allowed = this.allowedEntities();
-      if (Array.isArray(entries)) {
-        entries.forEach(entry => {
-          const id = entry?.entity_id;
-          if (!id || !allowed.has(id)) return;
-          const category = this.category(id, this.hass.states?.[id]?.attributes || {});
-          if (!category) return;
-          this.addEvent(this.makeEvent(
-            id,
-            entry.name,
-            entry.message || "Événement",
-            entry.when,
-            category
-          ));
-        });
+      // Le Logbook exige une date de départ. On remonte donc par fenêtres
+      // successives, en élargissant la fenêtre, jusqu'à obtenir 30 événements.
+      while (collected.size < limit && requests < 24) {
+        const start = new Date(cursor.getTime() - windowHours * 3600000);
+        const entries = await this.hass.callApi(
+          "GET",
+          "logbook/" + encodeURIComponent(start.toISOString()) +
+          "?end_time=" + encodeURIComponent(cursor.toISOString())
+        );
+        requests++;
+
+        if (Array.isArray(entries)) {
+          entries.forEach(entry => {
+            const id = entry?.entity_id;
+            if (!id || !allowed.has(id)) return;
+            const category = this.category(id, this.hass.states?.[id]?.attributes || {});
+            if (!category) return;
+            const event = this.makeEvent(
+              id,
+              entry.name,
+              entry.message || "Événement",
+              entry.when,
+              category
+            );
+            if (event) collected.set(event.id, event);
+          });
+        }
+
+        cursor = start;
+        windowHours = Math.min(windowHours * 2, 24 * 365);
+        if (!Array.isArray(entries) || entries.length === 0) {
+          // Continue à remonter : une période vide ne signifie pas que
+          // les événements plus anciens n'existent pas.
+          continue;
+        }
       }
+
+      this.events = Array.from(collected.values())
+        .sort((a, b) => b.when - a.when)
+        .slice(0, limit);
+      this.seen = new Set(this.events.map(event => event.id));
     } catch (error) {
       console.error("HA-History: chargement du journal impossible", error);
+      this.events = Array.from(collected.values())
+        .sort((a, b) => b.when - a.when)
+        .slice(0, limit);
     } finally {
       this.loading = false;
       this.render();
@@ -253,4 +281,4 @@ window.customCards = window.customCards || [];
 if (!window.customCards.some(card => card.type === "ha-history")) {
   window.customCards.push({type:"ha-history", name:"HA-History", description:"Chronologie des événements Home Assistant", preview:true});
 }
-console.info("%c HA-History %c 1.0.1 ", "color:white;background:#2675bf;font-weight:bold", "color:#2675bf;font-weight:bold");
+console.info("%c HA-History %c 1.0.2 ", "color:white;background:#2675bf;font-weight:bold", "color:#2675bf;font-weight:bold");
