@@ -1,3 +1,10 @@
+## 1.1.3
+- Les identifiants techniques ne sont plus affichés directement sous chaque événement.
+- Ajout d'un lien « En savoir plus » ouvrant une fenêtre avec le nom et l'identifiant complet de l'entité.
+- Ajout d'un bouton de copie de l'identifiant dans cette fenêtre.
+- Ajout d'une croix rouge sur chaque événement pour exclure immédiatement son entité de l'historique et l'ajouter à la liste d'exclusion.
+- Les détails du déclencheur d'automatisation sont également visibles dans la fenêtre lorsqu'ils sont disponibles.
+
 ## 1.1.2
 - Champ du nombre d'événements rendu éditable avec saisie numérique directe.
 - Valeur par défaut fixée à 10 événements.
