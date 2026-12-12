@@ -1,3 +1,8 @@
+## 1.1.2
+- Champ du nombre d'événements rendu éditable avec saisie numérique directe.
+- Valeur par défaut fixée à 10 événements.
+- Limite maximale conservée à 30 événements.
+
 ## 1.1.1
 - Le plafond porte sur les événements, pas sur le nombre d'entités distinctes.
 - Plusieurs événements d'une même entité restent affichés s'ils font partie des 30 plus récents.
