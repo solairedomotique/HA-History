@@ -1,28 +1,256 @@
-/* HA-History 1.0.0 - Solaire-Domotique - MIT */
-const DEFAULTS={title:"Historique",max_events:30,hours_to_show:168,show_filters:true,numeric_min_delta:0};
-const FILTERS=[["all","Tout"],["lights","Lumières"],["automations","Automatisations"],["switches","Prises / interrupteurs"],["presence","Présence"],["motion","Mouvements"]];
-const DOMAINS={light:"lights",automation:"automations",switch:"switches",person:"presence",device_tracker:"presence"};
-const ICONS={lights:"💡",automations:"⚙️",switches:"🔌",presence:"👤",motion:"🚶"};
-class HaHistory extends HTMLElement{
- constructor(){super();this.attachShadow({mode:"open"});this.cfg={...DEFAULTS};this.events=[];this.seen=new Set();this.filter="all";this.busy=false;this.lastLoad=0;this.unsub=null;this.unsubAutomation=null;}
- setConfig(c){if(!c||typeof c!=="object")throw new Error("Configuration HA-History invalide");this.cfg={...DEFAULTS,...c};this.cfg.max_events=Math.max(1,Math.min(100,Number(this.cfg.max_events)||30));this.cfg.hours_to_show=Math.max(1,Math.min(8760,Number(this.cfg.hours_to_show)||168));this.render();if(this.hass)this.load();}
- set hass(h){const first=!this._hass;this._hass=h;if(first){this.subscribe();this.load();}else if(Date.now()-this.lastLoad>60000)this.load();this.render();}
- get hass(){return this._hass;}
- getCardSize(){return 5;}
- static getStubConfig(){return {title:"Historique",max_events:30,hours_to_show:168};}
- category(id,attrs={}){const d=(id||"").split(".")[0];if(DOMAINS[d])return DOMAINS[d];if(d==="script")return "automations";if(d==="binary_sensor"&&["motion","occupancy"].includes(attrs.device_class))return "motion";return null;}
- ids(){return Object.entries(this.hass?.states||{}).filter(([id,s])=>this.category(id,s.attributes||{})!==null).map(([id])=>id);}
- name(id,fallback){return this.hass?.states?.[id]?.attributes?.friendly_name||fallback||id;}
- escape(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
- threshold(unit,old){if(Number(this.cfg.numeric_min_delta)>0)return Number(this.cfg.numeric_min_delta);const u=String(unit||"").toLowerCase();const min=u.includes("°")?.5:u==="%"?2:u==="w"?50:u==="kw"?.05:u.includes("kwh")?.1:0;return Math.max(min,Math.abs(old)*.1);}
- add(e){if(!e||!Number.isFinite(e.when)||this.seen.has(e.id))return;this.seen.add(e.id);this.events.push(e);this.events.sort((a,b)=>b.when-a.when);this.events=this.events.slice(0,Math.max(120,this.cfg.max_events*4));if(this.seen.size>1200)this.seen=new Set(this.events.map(x=>x.id));this.render();}
- make(id,name,msg,when,state,old,cat){const t=new Date(when||Date.now()).getTime();if(!Number.isFinite(t))return null;return {id:id+"|"+t+"|"+msg+"|"+(state??""),entity:id,name:this.name(id,name),msg,when:t,state,old,cat:cat||this.category(id)};}
- describe(d,a,b){if(["light","switch"].includes(d))return b==="on"?"allumé":b==="off"?"éteint":"état : "+b;if(["automation","script"].includes(d))return b==="on"?"activé":b==="off"?"désactivé":"état : "+b;if(["person","device_tracker"].includes(d))return "présence : "+b;if(d==="binary_sensor")return b==="on"?"mouvement détecté":"aucun mouvement";return "valeur : "+a+" → "+b;}
- subscribe(){if(!this.hass?.connection?.subscribeEvents)return;if(!this.unsub)this.hass.connection.subscribeEvents(ev=>{const id=ev?.data?.entity_id,o=ev?.data?.old_state,n=ev?.data?.new_state;if(!id||!o||!n)return;const cat=this.category(id,n.attributes||{});if(!cat)return;const d=id.split(".")[0];this.add(this.make(id,n.attributes?.friendly_name,this.describe(d,o.state,n.state),n.last_changed,n.state,o.state,cat));},"state_changed").then(u=>this.unsub=u).catch(()=>{});if(!this.unsubAutomation)this.hass.connection.subscribeEvents(ev=>{const id=ev?.data?.entity_id;if(!id||!id.startsWith("automation."))return;const s=this.hass.states?.[id];this.add(this.make(id,ev.data.name||s?.attributes?.friendly_name,"a été déclenchée",new Date().toISOString(), "triggered",null,"automations"));},"automation_triggered").then(u=>this.unsubAutomation=u).catch(()=>{});}
- async load(){if(!this.hass?.callApi||this.busy)return;this.busy=true;this.lastLoad=Date.now();const end=new Date(),start=new Date(end-this.cfg.hours_to_show*3600000),iso=encodeURIComponent(start.toISOString());try{const rows=await this.hass.callApi("GET",`logbook/${iso}?end_time=${encodeURIComponent(end.toISOString())}`);const allowed=new Set(this.ids());(rows||[]).forEach(r=>{const id=r.entity_id;if(!id||!allowed.has(id))return;const state=this.hass.states?.[id];const cat=this.category(id,state?.attributes||{});if(!cat)return;this.add(this.make(id,r.name,r.message||r.state||"événement",r.when,r.state,null,cat));});}catch(e){console.warn("HA-History: impossible de charger le Logbook",e);}finally{this.busy=false;this.render();}}
- render(){if(!this.shadowRoot)return;const rows=this.events.filter(e=>this.filter==="all"||e.cat===this.filter).slice(0,this.cfg.max_events);const filters=this.cfg.show_filters?FILTERS.map(([id,label])=>`<button class="filter ${this.filter===id?"active":""}" data-filter="${id}">${label}</button>`).join(""):"";const content=rows.map(e=>{const d=new Date(e.when);return `<article><div class="ico">${ICONS[e.cat]||ICONS.other}</div><div class="body"><b>${this.escape(e.name)}</b><div>${this.escape(e.msg)}</div><small>${this.escape(e.entity||"")}</small></div><time><b>${d.toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit",hour12:false})}</b><span>${d.toLocaleDateString("fr-FR",{day:"2-digit",month:"2-digit"})}</span></time></article>`;}).join("");this.shadowRoot.innerHTML=`<style>:host{display:block;color:var(--primary-text-color);font-family:Roboto,Noto,sans-serif}ha-card{background:var(--ha-card-background,var(--card-background-color));border-radius:var(--ha-card-border-radius,12px);overflow:hidden}header{display:flex;justify-content:space-between;align-items:center;padding:16px;font-size:18px;font-weight:600}.refresh{border:0;background:none;color:var(--secondary-text-color);font-size:22px;cursor:pointer}.filters{display:flex;gap:6px;overflow:auto;padding:0 12px 12px}.filter{white-space:nowrap;border:1px solid var(--divider-color);border-radius:18px;padding:5px 10px;background:none;color:var(--primary-text-color);font-size:12px}.filter.active{background:var(--primary-color);color:white}section{padding:0 14px 8px}article{display:flex;gap:11px;align-items:flex-start;padding:11px 2px;border-top:1px solid var(--divider-color)}.ico{width:30px;height:30px;flex:0 0 30px;border-radius:50%;background:var(--secondary-background-color);display:grid;place-items:center}.body{min-width:0;flex:1;font-size:13px;overflow-wrap:anywhere}.body b{font-size:14px}.body small{display:block;color:var(--secondary-text-color);font-size:11px;margin-top:3px}time{display:flex;flex-direction:column;align-items:flex-end;gap:2px;color:var(--secondary-text-color);font-size:11px;white-space:nowrap}time b{font-size:13px;color:var(--primary-text-color)}.empty{text-align:center;padding:24px;color:var(--secondary-text-color);font-size:13px}.foot{text-align:right;padding:0 16px 12px;color:var(--secondary-text-color);font-size:11px}</style><ha-card><header><span>${this.escape(this.cfg.title)}</span><button class="refresh" title="Actualiser">↻</button></header><nav class="filters">${filters}</nav><section>${content||`<div class="empty">${this.busy?"Chargement de l’historique…":"Aucun événement pour cette catégorie."}</div>`}</section><div class="foot">${rows.length} / ${this.cfg.max_events} événements</div></ha-card>`;this.shadowRoot.querySelectorAll("[data-filter]").forEach(b=>b.addEventListener("click",()=>{this.filter=b.dataset.filter;this.render();}));this.shadowRoot.querySelector(".refresh")?.addEventListener("click",()=>this.load());}
- disconnectedCallback(){if(typeof this.unsub==="function")this.unsub();if(typeof this.unsubAutomation==="function")this.unsubAutomation();}
+/* HA-History 1.0.1 - Solaire-Domotique - MIT */
+const DEFAULTS = { title: "Historique", max_events: 30, hours_to_show: 168, show_filters: true };
+const FILTERS = [["all","Tout"],["lights","Lumières"],["automations","Automatisations"],["switches","Prises / interrupteurs"],["presence","Présence"],["motion","Mouvements"]];
+const DOMAIN_CATEGORY = { light:"lights", switch:"switches", automation:"automations", script:"automations", person:"presence" };
+const ICONS = { lights:"💡", automations:"⚙️", switches:"🔌", presence:"👤", motion:"🚶" };
+
+class HaHistory extends HTMLElement {
+  constructor() {
+    super();
+    this.attachShadow({mode:"open"});
+    this.cfg = {...DEFAULTS};
+    this.events = [];
+    this.seen = new Set();
+    this.filter = "all";
+    this.loading = false;
+    this.lastLoad = 0;
+    this.hassRef = null;
+    this.unsubscribers = [];
+    this._refreshTimer = null;
+  }
+
+  setConfig(config) {
+    if (!config || typeof config !== "object") throw new Error("Configuration HA-History invalide");
+    this.cfg = {...DEFAULTS, ...config};
+    this.cfg.max_events = Math.min(100, Math.max(1, Number(this.cfg.max_events) || 30));
+    this.cfg.hours_to_show = Math.min(8760, Math.max(1, Number(this.cfg.hours_to_show) || 168));
+    this.render();
+    if (this.hass) this.load();
+  }
+
+  set hass(value) {
+    const changedConnection = this.hassRef !== value?.connection;
+    this._hass = value;
+    if (changedConnection) {
+      this.hassRef = value?.connection || null;
+      this.unsubscribeAll();
+      this.subscribe();
+      this.load();
+    }
+    this.render();
+  }
+  get hass() { return this._hass; }
+  getCardSize() { return 5; }
+  static getStubConfig() { return {title:"Historique", max_events:30, hours_to_show:168}; }
+
+  category(entityId, attrs = {}) {
+    const domain = String(entityId || "").split(".")[0];
+    if (DOMAIN_CATEGORY[domain]) return DOMAIN_CATEGORY[domain];
+    if (domain === "binary_sensor" && ["motion","occupancy"].includes(attrs.device_class)) return "motion";
+    return null;
+  }
+
+  allowedEntities() {
+    const states = this.hass?.states || {};
+    return new Set(Object.entries(states)
+      .filter(([id, state]) => this.category(id, state?.attributes || {}) !== null)
+      .map(([id]) => id));
+  }
+
+  entityName(id, fallback) {
+    return this.hass?.states?.[id]?.attributes?.friendly_name || fallback || id;
+  }
+
+  escape(value) {
+    return String(value ?? "").replace(/[&<>"']/g, char => ({
+      "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;"
+    }[char]));
+  }
+
+  makeEvent(id, name, message, timestamp, category) {
+    const time = new Date(timestamp || Date.now()).getTime();
+    if (!id || !Number.isFinite(time)) return null;
+    const event = {
+      id: [id, time, message || ""].join("|"),
+      entity: id,
+      name: this.entityName(id, name),
+      message: message || "Changement d’état",
+      when: time,
+      category: category || this.category(id)
+    };
+    return event.category ? event : null;
+  }
+
+  addEvent(event) {
+    if (!event || this.seen.has(event.id)) return;
+    this.seen.add(event.id);
+    this.events.push(event);
+    this.events.sort((a,b) => b.when - a.when);
+    this.events = this.events.slice(0, Math.max(100, this.cfg.max_events * 5));
+    if (this.seen.size > 1500) this.seen = new Set(this.events.map(item => item.id));
+    this.render();
+  }
+
+  stateMessage(domain, oldState, newState) {
+    if (domain === "light") return newState === "on" ? "allumée" : newState === "off" ? "éteinte" : "état : " + newState;
+    if (domain === "switch") return newState === "on" ? "activé" : newState === "off" ? "désactivé" : "état : " + newState;
+    if (domain === "person") return "présence : " + newState;
+    if (domain === "binary_sensor") return newState === "on" ? "mouvement détecté" : "mouvement terminé";
+    if (domain === "automation") return newState === "on" ? "activée" : newState === "off" ? "désactivée" : "état : " + newState;
+    if (domain === "script") return newState === "on" ? "démarré" : "terminé";
+    return "changement d’état";
+  }
+
+  async subscribeOne(eventType, handler) {
+    try {
+      const unsubscribe = await this.hass.connection.subscribeEvents(handler, eventType);
+      if (typeof unsubscribe === "function") this.unsubscribers.push(unsubscribe);
+    } catch (error) {
+      console.warn("HA-History: abonnement impossible (" + eventType + ")", error);
+    }
+  }
+
+  subscribe() {
+    if (!this.hass?.connection?.subscribeEvents) return;
+
+    this.subscribeOne("state_changed", event => {
+      const data = event?.data || {};
+      const id = data.entity_id;
+      const next = data.new_state;
+      const previous = data.old_state;
+      if (!id || !next) return;
+      const category = this.category(id, next.attributes || {});
+      if (!category) return;
+      const domain = id.split(".")[0];
+      if (previous?.state === next.state) return;
+      this.addEvent(this.makeEvent(
+        id,
+        next.attributes?.friendly_name,
+        this.stateMessage(domain, previous?.state, next.state),
+        event.time_fired || next.last_changed,
+        category
+      ));
+    });
+
+    this.subscribeOne("automation_triggered", event => {
+      const data = event?.data || {};
+      if (!data.entity_id) return;
+      this.addEvent(this.makeEvent(data.entity_id, data.name, "déclenchée", event.time_fired, "automations"));
+    });
+
+    this.subscribeOne("script_started", event => {
+      const data = event?.data || {};
+      if (!data.entity_id) return;
+      this.addEvent(this.makeEvent(data.entity_id, data.name, "démarré", event.time_fired, "automations"));
+    });
+  }
+
+  unsubscribeAll() {
+    this.unsubscribers.forEach(unsubscribe => {
+      try { unsubscribe(); } catch (_) {}
+    });
+    this.unsubscribers = [];
+  }
+
+  async load() {
+    if (!this.hass?.callApi || this.loading) return;
+    this.loading = true;
+    this.lastLoad = Date.now();
+    const end = new Date();
+    const start = new Date(end.getTime() - this.cfg.hours_to_show * 3600000);
+    const startPath = encodeURIComponent(start.toISOString());
+    try {
+      const entries = await this.hass.callApi(
+        "GET",
+        "logbook/" + startPath + "?end_time=" + encodeURIComponent(end.toISOString())
+      );
+      const allowed = this.allowedEntities();
+      if (Array.isArray(entries)) {
+        entries.forEach(entry => {
+          const id = entry?.entity_id;
+          if (!id || !allowed.has(id)) return;
+          const category = this.category(id, this.hass.states?.[id]?.attributes || {});
+          if (!category) return;
+          this.addEvent(this.makeEvent(
+            id,
+            entry.name,
+            entry.message || "Événement",
+            entry.when,
+            category
+          ));
+        });
+      }
+    } catch (error) {
+      console.error("HA-History: chargement du journal impossible", error);
+    } finally {
+      this.loading = false;
+      this.render();
+    }
+  }
+
+  render() {
+    if (!this.shadowRoot) return;
+    const visible = this.events
+      .filter(event => this.filter === "all" || event.category === this.filter)
+      .slice(0, this.cfg.max_events);
+
+    const filterHtml = this.cfg.show_filters
+      ? FILTERS.map(([id,label]) =>
+          '<button class="filter ' + (this.filter === id ? "active" : "") + '" data-filter="' + id + '">' + label + '</button>'
+        ).join("")
+      : "";
+
+    const eventHtml = visible.map(event => {
+      const date = new Date(event.when);
+      const icon = ICONS[event.category] || "•";
+      return '<article><div class="icon">' + icon + '</div><div class="body"><strong>' +
+        this.escape(event.name) + '</strong><div>' + this.escape(event.message) +
+        '</div><small>' + this.escape(event.entity) + '</small></div><time><strong>' +
+        date.toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit",hour12:false}) +
+        '</strong><span>' + date.toLocaleDateString("fr-FR",{day:"2-digit",month:"2-digit"}) +
+        '</span></time></article>';
+    }).join("");
+
+    this.shadowRoot.innerHTML = `
+      <style>
+        :host{display:block;color:var(--primary-text-color);font-family:Roboto,Noto,sans-serif}
+        ha-card{background:var(--ha-card-background,var(--card-background-color));border-radius:var(--ha-card-border-radius,12px);overflow:hidden}
+        header{display:flex;justify-content:space-between;align-items:center;padding:16px;font-size:18px;font-weight:600}
+        .refresh{border:0;background:none;color:var(--secondary-text-color);font-size:22px;cursor:pointer}
+        nav{display:flex;gap:6px;overflow-x:auto;padding:0 12px 12px}
+        .filter{white-space:nowrap;border:1px solid var(--divider-color);border-radius:18px;padding:5px 10px;background:none;color:var(--primary-text-color);font-size:12px}
+        .filter.active{background:var(--primary-color);color:white}
+        section{padding:0 14px 8px}
+        article{display:flex;gap:11px;align-items:flex-start;padding:11px 2px;border-top:1px solid var(--divider-color)}
+        .icon{width:30px;height:30px;flex:0 0 30px;border-radius:50%;background:var(--secondary-background-color);display:grid;place-items:center}
+        .body{min-width:0;flex:1;font-size:13px;overflow-wrap:anywhere}
+        .body strong{font-size:14px}.body small{display:block;color:var(--secondary-text-color);font-size:11px;margin-top:3px}
+        time{display:flex;flex-direction:column;align-items:flex-end;gap:2px;color:var(--secondary-text-color);font-size:11px;white-space:nowrap}
+        time strong{font-size:13px;color:var(--primary-text-color)}
+        .empty{text-align:center;padding:24px;color:var(--secondary-text-color);font-size:13px}
+        .foot{text-align:right;padding:0 16px 12px;color:var(--secondary-text-color);font-size:11px}
+      </style>
+      <ha-card>
+        <header><span>${this.escape(this.cfg.title)}</span><button class="refresh" title="Actualiser" aria-label="Actualiser">↻</button></header>
+        <nav>${filterHtml}</nav>
+        <section>${eventHtml || '<div class="empty">' + (this.loading ? "Chargement de l’historique…" : "Aucun événement pour cette catégorie.") + '</div>'}</section>
+        <div class="foot">${visible.length} / ${this.cfg.max_events} événements</div>
+      </ha-card>`;
+
+    this.shadowRoot.querySelectorAll("[data-filter]").forEach(button => {
+      button.addEventListener("click", () => { this.filter = button.dataset.filter; this.render(); });
+    });
+    this.shadowRoot.querySelector(".refresh")?.addEventListener("click", () => this.load());
+  }
+
+  disconnectedCallback() {
+    this.unsubscribeAll();
+  }
 }
-if(!customElements.get("ha-history"))customElements.define("ha-history",HaHistory);
-window.customCards=window.customCards||[];window.customCards.push({type:"ha-history",name:"HA-History",description:"Chronologie automatique des événements Home Assistant",preview:true});
-console.info("%c HA-History %c 1.0.0 ","color:white;background:#2675bf;font-weight:bold","color:#2675bf;font-weight:bold");
+
+if (!customElements.get("ha-history")) customElements.define("ha-history", HaHistory);
+window.customCards = window.customCards || [];
+if (!window.customCards.some(card => card.type === "ha-history")) {
+  window.customCards.push({type:"ha-history", name:"HA-History", description:"Chronologie des événements Home Assistant", preview:true});
+}
+console.info("%c HA-History %c 1.0.1 ", "color:white;background:#2675bf;font-weight:bold", "color:#2675bf;font-weight:bold");
