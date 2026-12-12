@@ -1,3 +1,7 @@
+## 1.0.9
+- Remplacement de l'icône d'exclusion par une croix × à droite de chaque entité dans le menu d'édition.
+- Ajout d'un champ de recherche filtrant instantanément la liste des entités par nom ou identifiant.
+
 ## 1.0.8
 - Les événements d'automatisation affichent désormais un résumé français « Déclenchée ».
 - Le texte technique du déclencheur est masqué derrière un lien « En savoir plus ».
