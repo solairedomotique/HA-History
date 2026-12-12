@@ -1,3 +1,10 @@
+## 1.1.1
+- Le plafond porte sur les événements, pas sur le nombre d'entités distinctes.
+- Plusieurs événements d'une même entité restent affichés s'ils font partie des 30 plus récents.
+- Un événement reste dans la chronologie même si l'entité repasse ensuite à l'état inactif ou indisponible.
+- Le champ de réglage est renommé « Nombre d'événements à afficher » et reste plafonné à 30.
+- Le chargement du journal n'exige plus que l'entité soit dans la liste actuelle des états avant d'accepter son événement.
+
 ## 1.1.0
 - Remplacement du curseur par un champ numérique pour choisir le nombre d'entités distinctes affichées dans l'historique.
 - Valeur réglable de 1 à 30, avec plafond appliqué même si une valeur supérieure est saisie.
