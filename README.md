@@ -29,7 +29,6 @@ Les capteurs numériques (température, puissance, énergie, réseau, débit, et
 type: custom:ha-history
 title: Historique de la maison
 max_events: 30
-hours_to_show: 168
 ```
 
 ## Options
@@ -37,7 +36,6 @@ hours_to_show: 168
 |---|---:|---|
 | `title` | Historique | Titre de la carte |
 | `max_events` | 30 | Nombre d'événements affichés (1 à 100) |
-| `hours_to_show` | 168 | Période d'historique en heures (1 à 8760) |
 | `show_filters` | true | Affiche ou masque les filtres |
 
 ## Limites connues
@@ -48,3 +46,8 @@ hours_to_show: 168
 
 ## Licence
 MIT. Voir [LICENSE](LICENSE).
+
+
+## Historique affiché
+
+La carte affiche au maximum les **30 événements les plus récents**, tous types confondus, du plus récent au plus ancien. Elle ne repose pas sur une durée fixe (pas de limite de 168 heures). Pour initialiser la liste, elle remonte progressivement dans le Logbook Home Assistant et s'arrête dès que le nombre demandé d'événements est atteint. Les nouveaux événements sont ajoutés en direct et la liste reste limitée à 30.
