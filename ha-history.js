@@ -1,4 +1,4 @@
-/* HA-History 1.0.9 - Solaire-Domotique - MIT */
+/* HA-History 1.1.0 - Solaire-Domotique - MIT */
 const DEFAULTS = { title: "Historique", max_events: 30 };
 const CATEGORIES = [
   ["lights","Lumières","💡"],
@@ -307,7 +307,10 @@ class HaHistory extends HTMLElement {
         .action{border:0;background:none;color:var(--secondary-text-color);font-size:21px;cursor:pointer;padding:2px 4px}
         .options{margin:0 14px 12px;padding:12px;border:1px solid var(--divider-color);border-radius:12px;background:var(--secondary-background-color)}
         .options-title{font-size:13px;font-weight:600;margin-bottom:8px}
-        .setting{padding:9px 2px;border-top:1px solid var(--divider-color);font-size:12px}.setting input{accent-color:var(--primary-color)}
+        .setting{display:flex;align-items:center;gap:8px;padding:9px 2px;border-top:1px solid var(--divider-color);font-size:12px}
+        .setting label{flex:1}
+        .setting input[type=number]{width:62px;box-sizing:border-box;padding:6px 7px;border:1px solid var(--divider-color);border-radius:7px;background:var(--card-background-color);color:var(--primary-text-color);font-size:13px;text-align:center}
+        .setting .max-note{color:var(--secondary-text-color);font-size:11px;white-space:nowrap}
         .exclude-area{border-top:1px solid var(--divider-color);margin-top:10px;padding-top:10px}
         .exclude-title{font-size:13px;font-weight:600;margin-bottom:7px}
         .exclude-help{font-size:11px;color:var(--secondary-text-color);margin-bottom:7px}
@@ -345,7 +348,7 @@ class HaHistory extends HTMLElement {
           <button class="action refresh" title="Actualiser" aria-label="Actualiser">↻</button>
           <button class="action pencil" title="Options" aria-label="Options">✎</button>
         </div></header>
-        ${this.optionsOpen ? '<div class="options"><div class="options-title">Afficher les événements</div>' + optionsHtml + '<div class="setting"><strong>Nombre maximum d’entités : ' + this.maxEntities + '</strong><input class="max-entities" type="range" min="1" max="30" value="' + this.maxEntities + '" style="width:100%"></div>' +
+        ${this.optionsOpen ? '<div class="options"><div class="options-title">Afficher les événements</div>' + optionsHtml + '<div class="setting"><label for="max-entities">Nombre d’entités dans l’historique</label><input id="max-entities" class="max-entities" type="number" min="1" max="30" step="1" value="' + this.maxEntities + '"><span class="max-note">Max. 30</span></div>' +
           '<div class="exclude-area"><div class="exclude-title">Exclure des entités précises</div>' +
           '<div class="exclude-help">Clique sur × à droite d’une entité pour l’exclure.</div>' +
           '<input class="entity-search" type="search" placeholder="Rechercher une entité…" aria-label="Rechercher une entité">' +
@@ -369,7 +372,14 @@ class HaHistory extends HTMLElement {
       this.optionsOpen = !this.optionsOpen;
       this.render();
     });
-    this.shadowRoot.querySelector(".max-entities")?.addEventListener("input", event => { this.maxEntities = Number(event.target.value) || 10; this.saveOptions(); this.render(); });
+    this.shadowRoot.querySelector(".max-entities")?.addEventListener("change", event => {
+      const field = event.target;
+      const parsed = Number.parseInt(field.value, 10);
+      this.maxEntities = Number.isFinite(parsed) ? Math.min(30, Math.max(1, parsed)) : 10;
+      field.value = String(this.maxEntities);
+      this.saveOptions();
+      this.render();
+    });
     this.shadowRoot.querySelector(".entity-search")?.addEventListener("input", event => {
       const query = event.target.value.trim().toLocaleLowerCase("fr");
       this.shadowRoot.querySelectorAll(".entity-row").forEach(row => {
@@ -412,4 +422,4 @@ window.customCards = window.customCards || [];
 if (!window.customCards.some(card => card.type === "ha-history")) {
   window.customCards.push({type:"ha-history", name:"HA-History", description:"Chronologie des événements Home Assistant", preview:true});
 }
-console.info("%c HA-History %c 1.0.9 ", "color:white;background:#2675bf;font-weight:bold", "color:#2675bf;font-weight:bold");
+console.info("%c HA-History %c 1.1.0 ", "color:white;background:#2675bf;font-weight:bold", "color:#2675bf;font-weight:bold");
